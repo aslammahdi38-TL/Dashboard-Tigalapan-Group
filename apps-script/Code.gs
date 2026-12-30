@@ -14,7 +14,7 @@ var AK = [['by', 'Diisi Oleh', 's'], ['at', 'Waktu Simpan', 'n']];
 var COL = {
   kpi: { sheet: 'KPI Departemen', cols: [['id', 'ID', 's'], ['dept', 'Departemen', 's'], ['th', 'Tahun', 'n'], ['urut', 'Urutan', 'n'], ['name', 'Nama KPI', 's'], ['unit', 'Satuan', 's'], ['dir', 'Arah', 's'], ['target', 'Target', 'n'], ['weight', 'Bobot Persen', 'n'], ['desc', 'Rumus atau Sumber', 's']].concat(AK, [['persp', 'Perspektif', 's', 1], ['agg', 'Cara Akumulasi', 's', 1], ['pola', 'Target Kumulatif per Bulan (JSON)', 'j', 1], ['oto', 'Sumber Otomatis', 's', 1], ['butuh', 'Data yang Dibutuhkan', 's', 1], ['owner', 'Pemilik Data', 's', 1]]) },
   kpiv: { sheet: 'Nilai KPI', cols: [['id', 'ID', 's'], ['kpi', 'ID KPI', 's'], ['dept', 'Departemen', 's'], ['m', 'Bulan', 's'], ['val', 'Nilai Aktual', 'n'], ['note', 'Catatan', 's']].concat(AK, [['num', 'Pembilang', 'n', 1], ['den', 'Penyebut', 'n', 1]]) },
-  mom: { sheet: 'MoM dan Action Plan', cols: [['id', 'ID', 's'], ['no', 'No', 'n'], ['dept', 'Departemen', 's'], ['date', 'Tanggal Meeting', 's'], ['meet', 'Jenis Meeting', 's'], ['topik', 'KPI atau Topik', 's'], ['issue', 'Issue atau Pembahasan', 's'], ['root', 'Akar Masalah', 's'], ['arah', 'Arahan atau Keputusan', 's'], ['action', 'Action Plan', 's'], ['pic', 'PIC', 's'], ['due', 'Tenggat', 's'], ['status', 'Status', 's'], ['done', 'Tanggal Selesai', 's'], ['note', 'Update Terakhir', 's']].concat(AK) },
+  mom: { sheet: 'MoM dan Action Plan', cols: [['id', 'ID', 's'], ['no', 'No', 'n'], ['dept', 'Departemen', 's'], ['date', 'Tanggal Meeting', 's'], ['meet', 'Jenis Meeting', 's'], ['topik', 'KPI atau Topik', 's'], ['issue', 'Issue atau Pembahasan', 's'], ['root', 'Akar Masalah', 's'], ['arah', 'Arahan atau Keputusan', 's'], ['action', 'Action Plan', 's'], ['pic', 'PIC', 's'], ['due', 'Tenggat', 's'], ['status', 'Status', 's'], ['done', 'Tanggal Selesai', 's'], ['note', 'Update Terakhir', 's']].concat(AK, [['part', 'Bagian', 's', 1], ['per', 'Periode', 's', 1], ['hasil', 'Hasil KPI', 's', 1], ['why', 'Analisa Why', 's', 1], ['m4', 'Kategori 4M+1E', 's', 1], ['duet', 'Tenggat Tertulis', 's', 1], ['src', 'Sumber', 's', 1]]) },
   proposal: { sheet: 'Proposal', cols: [['id', 'id', 's'], ['tgl', 'tanggal_masuk', 's'], ['departemen', 'departemen', 's'], ['judul', 'judul', 's'], ['ket', 'keterangan', 's'], ['pengaju', 'pengaju', 's'], ['nilai', 'nilai_rp', 'n'], ['link', 'link_dokumen', 's'], ['prio', 'prioritas', 's'], ['status', 'status', 's'], ['tglk', 'tanggal_keputusan', 's'], ['catatan', 'catatan_direktur', 's'], ['putus', 'diputuskan_oleh', 's'], ['by', 'diinput_oleh', 's'], ['file', 'file_id', 's'], ['fnama', 'file_nama', 's'], ['ttd', 'file_ttd_id', 's']] }
 };
 var AUDIT = { sheet: 'Audit Trail', cols: [['at', 'Waktu', 's'], ['by', 'User', 's'], ['act', 'Aksi', 's'], ['data', 'Data', 's'], ['sum', 'Ringkasan', 's']] };
@@ -106,7 +106,7 @@ function onOpen() {
   SpreadsheetApp.getUi().createMenu('Tigalapan Group').addItem('1. Siapkan database', 'siapkan').addItem('2. Simpan token MOKA', 'simpanTokenMoka').addItem('3. Simpan kunci Mini ERP', 'simpanKunciErp')
     .addSeparator().addItem('Salin data sekarang', 'salinSekarang').addItem('Lihat kode aktivasi admin', 'lihatKode').addToUi();
 }
-function onEdit(e) { try { var n = e.range.getSheet().getName(); for (var c in COL) if (COL[c].sheet === n) bump_(c); } catch (x) { } }
+function onEdit(e) { try { var n = e.range.getSheet().getName(); for (var c in COL) if (COL[c].sheet === n) bump_(c); if (n === USERS.sheet) lupaUser_(); } catch (x) { } }
 function siapkan() {
   var kode = locked_(function () {
     var p = props_(); try { ss_().setSpreadsheetTimeZone(TZ); } catch (e) { }
@@ -157,7 +157,7 @@ function sinkron_(paksa, batas) {
       var q = prev[x[0]] || {}; if (s.msg !== 'tidak ada perubahan' && (!s.ok ? q.msg !== s.msg : true)) append_(LOGS, [{ at: s.at, bagian: s.bagian, ok: s.ok, msg: s.msg }]);
       prev[x[0]] = { ok: s.ok, msg: s.msg, at: s.at, sukses: s.ok ? s.at : q.sukses || '' }; out.push(s);
     });
-    prev.at = Date.now(); prev.ms = Date.now() - t0; p.setProperty('SINKRON', JSON.stringify(prev)); rapikan_(LOGS, 1500);
+    prev.at = Date.now(); prev.ms = Date.now() - t0; p.setProperty('SINKRON', JSON.stringify(prev)); rapikan_(LOGS, 1500); DIR.hangatkan(t0 + batas);
   } finally { c.remove('sinkron_jalan'); }
   return out;
 }
@@ -213,7 +213,9 @@ function uname_(u) { u = String(u || '').trim().toLowerCase(); if (!/^[a-z0-9._-
 function cred_(u) { var c = props_().getProperty('pw_' + u); return c ? JSON.parse(c) : null; }
 function setCred_(u, salt, dk) { if (!/^[0-9a-f]{32}$/.test(salt) || !/^[0-9a-f]{64}$/.test(dk)) fail_('Data password tidak valid.'); var c = cred_(u); props_().setProperty('pw_' + u, JSON.stringify({ s: salt, h: sha_(salt + dk + props_().getProperty('SECRET')), v: (c ? c.v : 0) + 1 })); }
 var _us = null;
-function users_() { return _us = _us || read_(USERS); }
+/* daftar pengguna dibaca di setiap permintaan, jadi disimpan di cache dan dikosongkan setiap kali ada perubahan */
+function users_() { if (_us) return _us; var c = CacheService.getScriptCache(), t = c.get('pengguna'); if (t) return _us = JSON.parse(t); _us = read_(USERS); try { c.put('pengguna', JSON.stringify(_us), 600); } catch (e) { } return _us; }
+function lupaUser_() { _us = null; CacheService.getScriptCache().remove('pengguna'); }
 function user_(u) { return users_().filter(function (x) { return x.id === u; })[0] || null; }
 function token_(u, long) { var c = cred_(u), b = Utilities.base64EncodeWebSafe(JSON.stringify({ u: u, v: c.v, e: Date.now() + (long ? 30 * 864e5 : 12 * 36e5) })); return b + '.' + mac_(b); }
 function auth_(t) {
@@ -228,22 +230,22 @@ function pub_(u) { return { id: u.id, name: u.name, level: u.level, dept: depts_
 function login_(q) {
   var u = uname_(q.user), ch = CacheService.getScriptCache(), k = 'try_' + u, n = Number(ch.get(k) || 0); if (n >= 8) fail_('Terlalu banyak percobaan. Coba lagi 15 menit lagi.');
   var c = cred_(u), x = user_(u); if (!c || !x || !x.active || sha_(c.s + String(q.dk) + props_().getProperty('SECRET')) !== c.h) { ch.put(k, String(n + 1), 900); fail_('Username atau password salah.'); }
-  ch.remove(k); audit_(x, 'Masuk', 'login', ''); return { token: token_(u, q.long === true), me: pub_(x) };
+  ch.remove(k); audit_(x, 'Masuk', 'login', ''); return { token: token_(u, q.long === true), me: pub_(x), awal: dataGrup_({}, x) };
 }
 function aktivasi_(q) {
   var p = props_(), ch = CacheService.getScriptCache(), t = Number(ch.get('akt') || 0); if (t >= 10) fail_('Terlalu banyak percobaan. Coba lagi 15 menit lagi.');
   if (p.getProperty('ADMIN_READY')) fail_('Admin sudah dibuat.'); if (!p.getProperty('SETUP_CODE') || String(q.kode || '').trim().toUpperCase() !== p.getProperty('SETUP_CODE')) { ch.put('akt', String(t + 1), 900); fail_('Kode aktivasi salah.'); }
-  var id = uname_(q.user); setCred_(id, q.salt, q.dk); append_(USERS, [{ id: id, name: String(q.name || id).trim().slice(0, 60), level: 'admin', dept: '', peran: '', pic: '', active: true, created: today_() }]); _us = null;
+  var id = uname_(q.user); setCred_(id, q.salt, q.dk); append_(USERS, [{ id: id, name: String(q.name || id).trim().slice(0, 60), level: 'admin', dept: '', peran: '', pic: '', active: true, created: today_() }]); lupaUser_();
   p.setProperty('ADMIN_READY', '1'); p.deleteProperty('SETUP_CODE'); audit_({ id: id }, 'Aktivasi', 'pengguna', 'Admin pertama: ' + id); return { token: token_(id, false), me: pub_(user_(id)) };
 }
 function admin_(u) { if (u.level !== 'admin') fail_('Hanya admin yang bisa melakukan ini.'); }
 function userPut_(q, u) {
-  admin_(u); var id = uname_(q.id), old = user_(id); if (LEVEL.indexOf(q.level) < 0) fail_('Tingkat akses tidak dikenal.'); if (!String(q.name || '').trim()) fail_('Nama kosong.'); if (!old && !q.dk) fail_('Password awal wajib diisi.');
+  admin_(u); lupaUser_(); var id = uname_(q.id), old = user_(id); if (LEVEL.indexOf(q.level) < 0) fail_('Tingkat akses tidak dikenal.'); if (!String(q.name || '').trim()) fail_('Nama kosong.'); if (!old && !q.dk) fail_('Password awal wajib diisi.');
   if (q.create && old) fail_('Username sudah dipakai.'); if (id === u.id && (q.level !== 'admin' || q.active === false)) fail_('Anda tidak dapat menurunkan akses atau menonaktifkan akun sendiri.');
   var D = q.level === 'admin' || q.level === 'direksi' ? [] : (q.dept || []).filter(function (x) { return DEPT[x] && x !== 'direksi'; }); if (!D.length && q.level !== 'admin' && q.level !== 'direksi') fail_('Pilih minimal satu departemen.');
   if (D.indexOf('sm') >= 0 && q.level === 'staff' && PERAN_SM.indexOf(q.peran) < 0) fail_('Pilih peran Sales & Marketing untuk staff ini.');
   var n = { id: id, name: String(q.name).trim().slice(0, 60), level: q.level, dept: D.join(','), peran: PERAN_SM.indexOf(q.peran) >= 0 ? q.peran : '', pic: String(q.pic || '').trim().slice(0, 20), active: q.active !== false, created: old ? old.created : today_() };
-  if (q.dk) setCred_(id, q.salt, q.dk); if (old) writeAt_(USERS, old._r, n); else append_(USERS, [n]); _us = null;
+  if (q.dk) setCred_(id, q.salt, q.dk); if (old) writeAt_(USERS, old._r, n); else append_(USERS, [n]); lupaUser_();
   audit_(u, old ? 'Ubah' : 'Tambah', 'pengguna', id + ', ' + n.level + (n.dept ? ', ' + n.dept : '') + (n.active ? '' : ', nonaktif') + (q.dk ? ', password diatur' : '')); return { users: users_().map(strip_) };
 }
 
@@ -272,10 +274,24 @@ function put_(q, u) {
   if (coll === 'kpi') { if (!o.name) fail_('Nama KPI kosong.'); if (['jumlah', 'rasio', 'rata', 'akhir'].indexOf(o.agg) < 0) o.agg = 'rata'; if (o.pola === '') o.pola = null; if (o.pola !== null && !(Array.isArray(o.pola) && o.pola.length === 12 && o.pola.every(function (x) { return x === null || (typeof x === 'number' && isFinite(x)); }))) fail_('Target kumulatif per bulan tidak valid.');
     /* target setahun berubah: pembagian per bulan ikut diskalakan */ if (old && old.pola && Number(old.target) > 0 && o.target !== old.target && JSON.stringify(o.pola) === JSON.stringify(old.pola)) o.pola = old.pola.map(function (x) { return x === null ? null : Math.round(x * o.target / old.target * 100) / 100; }); if (['naik', 'turun'].indexOf(o.dir) < 0) fail_('Arah KPI tidak valid.'); if (!(o.th >= 2026 && o.th <= 2040)) fail_('Tahun tidak valid.'); if (o.target === '' || o.weight === '' || o.weight < 0 || o.weight > 100) fail_('Target dan bobot wajib diisi, bobot 0 sampai 100.');
     var tot = L.filter(function (x) { return x.dept === o.dept && x.th === o.th && x.id !== id; }).reduce(function (a, x) { return a + (Number(x.weight) || 0); }, 0) + o.weight; if (tot > 100.001) fail_('Total bobot KPI ' + DEPT[o.dept] + ' ' + o.th + ' menjadi ' + Math.round(tot * 100) / 100 + '%. Maksimal 100%.'); }
-  if (coll === 'mom') { if (!TGL.test(o.date)) fail_('Tanggal meeting tidak valid.'); if (o.due && !TGL.test(o.due)) fail_('Tenggat tidak valid.'); if (!o.issue) fail_('Issue atau pembahasan kosong.'); if (['Belum mulai', 'Berjalan', 'Selesai', 'Batal'].indexOf(o.status) < 0) fail_('Status tidak valid.'); o.done = o.status === 'Selesai' ? (TGL.test(o.done) ? o.done : today_()) : ''; if (!old) o.no = L.filter(function (x) { return x.dept === o.dept; }).reduce(function (a, x) { return Math.max(a, Number(x.no) || 0); }, 0) + 1; else o.no = old.no; }
+  if (coll === 'mom') momCek_(o, old, L);
   if (!o.id) o.id = newId_(); o.by = u.id; o.at = Date.now();
   if (old) writeAt_(def, old._r, o); else append_(def, [o]); bump_(coll);
   audit_(u, old ? 'Ubah' : 'Tambah', coll, DEPT[o.dept] + ': ' + ({ kpi: o.name + ', target ' + o.target + ', bobot ' + o.weight, kpiv: o.m + ' = ' + o.val, mom: 'No ' + o.no + ' ' + (o.action || o.issue) }[coll]) + (old ? ' | ' + beda_(def, old, o) : '')); return { doc: o };
+}
+var ST_MOM = ['Belum mulai', 'Berjalan', 'Selesai', 'Batal'];
+function momCek_(o, old, L) {
+  if (o.date ? !TGL.test(o.date) : !o.per) fail_('Tanggal meeting tidak valid.'); if (o.due && !TGL.test(o.due)) fail_('Tenggat tidak valid.'); if (!o.issue && !o.action) fail_('Isi masalah atau action plan.'); if (o.status && ST_MOM.indexOf(o.status) < 0) fail_('Status tidak valid.');
+  o.done = o.status !== 'Selesai' ? '' : TGL.test(o.done) ? o.done : old && old.status === 'Selesai' ? '' : today_();
+  /* nomor 1001 ke atas dipakai untuk PICA dari PDCA, jadi catatan baru melanjutkan nomor MoM biasa */
+  if (old) o.no = old.no; else if (!(o.no > 0) || L.some(function (x) { return x.dept === o.dept && Number(x.no) === Number(o.no); })) o.no = L.filter(function (x) { return x.dept === o.dept && x.no < 1000; }).reduce(function (a, x) { return Math.max(a, Number(x.no) || 0); }, 0) + 1;
+}
+/* banyak baris MoM sekaligus dari berkas Scorecard KPI. Baris dicocokkan lewat nomornya, tidak ada yang dihapus */
+function momBanyak_(q, u) {
+  var dept = String(q.dept), rows = q.rows || []; tulis_(u, 'mom', dept, null); if (!rows.length || rows.length > 500) fail_('Jumlah baris tidak valid.'); var L = read_(COL.mom), ada = {}, baru = 0, ubah = 0, isi = ['date', 'meet', 'part', 'topik', 'issue', 'arah', 'action', 'pic', 'due', 'duet', 'status', 'done', 'note', 'src'];
+  L.forEach(function (x, i) { if (x.dept === dept && x.no < 1000) ada[x.no] = i; }); var M = L.map(strip_);
+  rows.forEach(function (r) { var no = Number(r.no); if (!(no > 0 && no < 1000)) fail_('Nomor MoM tidak valid.'); var i = ada[no], old = i === undefined ? null : M[i], o = {}; COL.mom.cols.forEach(function (c) { o[c[0]] = old ? old[c[0]] : ''; }); isi.forEach(function (k) { if (has_(r, k)) o[k] = String(r[k] === null || r[k] === undefined ? '' : r[k]).trim().slice(0, 4000); }); o.dept = dept; o.no = no; if (!o.date) o.per = o.per || 'Tanggal belum diisi'; momCek_(o, old, L); o.no = no; if (r.done && o.status === 'Selesai') o.done = String(r.done); else if (o.status === 'Selesai' && !r.done) o.done = old ? old.done : ''; if (!o.id) o.id = 'mom-' + dept + '-' + (no < 10 ? '0' : '') + no; o.by = u.id; o.at = Date.now(); if (old) { M[i] = o; ubah++; } else { ada[no] = M.length; M.push(o); baru++; } });
+  var sh = sheet_(COL.mom), h = head_(sh, COL.mom), lama = sh.getLastRow(); tulisSemua_(sh, M.map(function (o) { return line_(COL.mom, h, o); }), h.w, lama); bump_('mom'); audit_(u, 'Impor', 'mom', DEPT[dept] + ': ' + baru + ' baru, ' + ubah + ' diperbarui'); return { baru: baru, ubah: ubah };
 }
 function beda_(def, a, b) { return def.cols.map(function (c) { var k = c[0]; return k === 'at' || k === 'by' || String(a[k]) === String(b[k]) ? null : c[1] + ': ' + String(a[k]).slice(0, 40) + ' → ' + String(b[k]).slice(0, 40); }).filter(Boolean).join('; '); }
 function del_(q, u) {
@@ -336,12 +352,13 @@ function handle_(q) {
   if (q.m === 'dir') return DIR.handle(q, u);
   if (q.a === 'data') return dataGrup_(q, u);
   if (q.a === 'put') return locked_(function () { return put_(q, u); });
+  if (q.a === 'momBanyak') return locked_(function () { return momBanyak_(q, u); });
   if (q.a === 'del') return locked_(function () { return del_(q, u); });
   if (q.a === 'propPut') return locked_(function () { return propPut_(q, u); });
   if (q.a === 'propPutus') return locked_(function () { return propPutus_(q, u); });
   if (q.a === 'propBerkas') return propBerkas_(q, u);
-  if (q.a === 'segar') { var s = JSON.parse(p.getProperty('SINKRON') || '{}'), umur = Date.now() - (s.at || 0); if (q.paksa) admin_(u); if (umur < (q.paksa ? 60000 : 25 * 60000)) return { jalan: false, sinkron: s }; sinkron_(false, 240000); return { jalan: true, sinkron: JSON.parse(p.getProperty('SINKRON') || '{}') }; }
-  if (q.a === 'users') { admin_(u); return { users: users_().map(strip_) }; }
+  if (q.a === 'segar') { var s = JSON.parse(p.getProperty('SINKRON') || '{}'), umur = Date.now() - (s.at || 0); if (q.paksa) admin_(u); if (umur < (q.paksa ? 60000 : 40 * 60000)) return { jalan: false, sinkron: s }; sinkron_(false, 240000); return { jalan: true, sinkron: JSON.parse(p.getProperty('SINKRON') || '{}') }; }
+  if (q.a === 'users') { admin_(u); lupaUser_(); return { users: users_().map(strip_) }; }
   if (q.a === 'user') return locked_(function () { return userPut_(q, u); });
   if (q.a === 'audit') { if (['admin', 'direksi'].indexOf(u.level) < 0) fail_('Hanya Admin dan Direksi.'); return { audit: read_(AUDIT, 300).map(strip_), log: read_(LOGS, 150).map(strip_) }; }
   if (q.a === 'sumber') { admin_(u); if (q.set) return locked_(function () { gantiSumber_(q.set, u); return sumberStatus_(); }); return sumberStatus_(); }

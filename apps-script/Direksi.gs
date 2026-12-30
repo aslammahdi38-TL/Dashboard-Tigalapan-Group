@@ -32,6 +32,14 @@ function tulis_(k, teks, nama) {
   if (id) { try { Drive.Files.update({}, id, b); return id; } catch (e) { if (!/not found/i.test(String(e))) throw e; } }
   const f = Drive.Files.create({ name: nama || ('grup_' + k + '.json'), parents: [folder_()] }, b).id; p.setProperty('file.' + k, f); return f;
 }
+/* data besar dikirim terkompresi. Hasilnya disimpan di cache server (6 jam) supaya tidak perlu membaca berkas Drive setiap kali diminta */
+function padat_(nama, rev, buat) {
+  const c = CacheService.getScriptCache(), kunci = 'gz.' + nama, h = c.get(kunci);
+  if (h) { const m = h.split('|'); if (m[0] === rev) { const n = Number(m[1]), K = []; for (let i = 0; i < n; i++) K.push(kunci + '.' + i); const g = c.getAll(K); if (K.every(k => g[k])) return K.map(k => g[k]).join(''); } }
+  const teks = buat(); if (!teks) return ''; const b = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(teks, 'application/json', 'x.json')).getBytes()), o = {}; let n = 0;
+  for (let i = 0; i < b.length; i += 95000) o[kunci + '.' + n++] = b.slice(i, i + 95000);
+  try { c.putAll(o, 21600); c.put(kunci, rev + '|' + n, 21600); } catch (e) { console.log(String(e)); } return b;
+}
 function baca_(k) { const id = p_().getProperty('file.' + k); if (!id) return ''; try { return driveText_(id); } catch (e) { return ''; } }
 
 /* ---------- salin dari dashboard Direksi ---------- */
@@ -329,12 +337,30 @@ function hariIni_() {
   const v = JSON.stringify({ date: today, time: Utilities.formatDate(new Date(), CONFIG.tz, 'HH:mm'), failed: res.filter(r => !r.ok).length, cols: ['s', 'gross', 'disc', 'refund', 'net', 'nota'], rows }); if (rows.length) p_().setProperty('TODAY', v); return v;
 }
 function versi_() {
-  const p = p_(), c = CacheService.getScriptCache(); if (props_().getProperty('MOKA_ACCESS_TOKEN') && !c.get('hariini')) { c.put('hariini', '1', 290); try { hariIni_(); } catch (e) { console.log(String(e)); } }
+  const p = p_(), c = CacheService.getScriptCache(); if (!c.get('hariini')) { c.put('hariini', '1', 290); let ok = false; if (props_().getProperty('MOKA_ACCESS_TOKEN')) try { hariIni_(); ok = true; } catch (e) { console.log(String(e)); } if (!ok) try { ringkasSm_(); } catch (e) { console.log(String(e)); } }
   const t = JSON.parse(p.getProperty('TODAY') || 'null'); return { snap: p.getProperty('rev.snap') || '', perf: p.getProperty('rev.perf') || '', lost: p.getProperty('rev.lost') || '', tick: '', use: null, today: t && t.date === today_() ? t : null };
 }
 function todayData_(day) {
   const t = today_(), d = /^\d{4}-\d{2}-\d{2}$/.test(String(day || '')) && day < t && day >= addDays_(t, -3) ? day : t, c = CacheService.getScriptCache(), k = 'hari_' + d; let x = c.get(k); if (x) return x;
-  const r = fetchDays_([d]); x = JSON.stringify({ date: d, time: Utilities.formatDate(new Date(), CONFIG.tz, 'HH:mm'), sales: r.salesRows, nota: r.notaRows, failed: Object.keys(r.errors).length }); try { c.put(k, x, 180); } catch (e) { } return x;
+  /* tanpa token MOKA (atau bila MOKA menolak), dipakai penjualan harian yang sudah disalin dari Dashboard Sales & Marketing */
+  const salinan = () => { const h = hariSm_(d); if (!h) fail_('Penjualan ' + d + ' belum tersedia. Data hari ini muncul setelah disalin dari Dashboard Sales & Marketing, atau langsung dari MOKA bila tokennya sudah disimpan.'); const y = JSON.stringify(h); try { c.put(k, y, 180); } catch (e) { } return y; };
+  if (!props_().getProperty('MOKA_ACCESS_TOKEN')) return salinan();
+  let r; try { r = fetchDays_([d]); } catch (e) { return salinan(); }
+  x = JSON.stringify({ date: d, time: Utilities.formatDate(new Date(), CONFIG.tz, 'HH:mm'), sales: r.salesRows, nota: r.notaRows, failed: Object.keys(r.errors).length }); try { c.put(k, x, 180); } catch (e) { } return x;
+}
+/* satu hari penjualan dari database Sales & Marketing, disusun seperti hasil tarikan MOKA */
+function hariSm_(d) {
+  const B = SM.hari(Number(d.replace(/-/g, ''))); if (!B) return null; const id = i => String(B.toko[i]), sales = [], pot = {}, NT = {};
+  B.rows.forEach(t => { const r = t.split('|').map(Number); pot[r[0] + '|' + r[1]] = r; });
+  B.cat.forEach(t => { const r = t.split('|'), q = r.length, k = r[0] + '|' + r[1], p = pot[k], net = Number(r[q - 3]) || 0; let disc = 0, ref = 0; if (p) { disc = p[4]; ref = p[5]; delete pot[k]; } sales.push([d, id(r[0]), r.slice(2, q - 3).join('|'), net + disc + ref, disc, ref, net, Number(r[q - 2]) || 0, Number(r[q - 1]) || 0, 0]); });
+  Object.keys(pot).forEach(k => { const r = pot[k]; if (r[2] || r[6]) sales.push([d, id(r[0]), '', r[2] + r[4] + r[5], r[4], r[5], r[2], r[3], r[6], 0]); });
+  B.nota.forEach(t => { const r = t.split('|').map(Number); NT[r[0]] = r[1]; });
+  const per = {}; sales.forEach(r => { const a = per[r[1]] = per[r[1]] || [0, 0, 0, 0]; a[0] += r[3]; a[1] += r[4]; a[2] += r[5]; a[3] += r[6]; });
+  const nota = Object.keys(NT).map(i => { const a = per[id(i)] || [0, 0, 0, 0]; return [d, id(i), NT[i], a[0], a[1], a[2], a[3]]; });
+  return { date: d, time: Utilities.formatDate(new Date(B.at), CONFIG.tz, 'HH:mm'), sales: sales, nota: nota, failed: 0 };
+}
+function ringkasSm_() {
+  const h = hariSm_(today_()); if (!h) return; p_().setProperty('TODAY', JSON.stringify({ date: h.date, time: h.time, failed: 0, cols: ['s', 'gross', 'disc', 'refund', 'net', 'nota'], rows: h.nota.map(r => [r[1], r[3], r[4], r[5], r[6], r[2]]) }));
 }
 /* sales type untuk rentang bebas: dibaca dari spreadsheet data Direksi */
 function stSnap_(asOf, W) {
@@ -369,19 +395,32 @@ function performa_(paksa, per, from, to) {
 }
 
 /* ---------- pintu masuk modul ---------- */
+const ISI = {
+  getProductIndex: () => baca_('prod') || 'null',
+  getLostSaleData: () => '{"lost":' + (baca_('lost') || 'null') + ',"stock":' + (baca_('mstock') || 'null') + ',"err":""}',
+  getTotalStockData: () => '{' + ['soq', 'dad', 'lonj', 'tsheet', 'ppic', 'mstock'].map(k => '"' + k + '":' + (baca_(k) || 'null')).join(',') + ',"err":""}'
+};
+/* versi tiap data. Browser cukup menanyakan ini sekali, lalu hanya mengunduh yang berubah */
+function revisi_(semua) {
+  const P = p_().getProperties(), r = k => k.map(i => P['rev.' + i] || '0').join('.');
+  return { getDashboardData: (semua ? 'A' : 'D') + r(['snap']) + '.' + (P['waktu.snap'] || ''), getProductIndex: r(['prod']), getLostSaleData: r(['lost', 'mstock']), getTotalStockData: r(['soq', 'dad', 'lonj', 'tsheet', 'ppic', 'mstock']), getStockPerformance: 'p' + r(['perf']) };
+}
+/* cache server diisi lebih dulu setelah data disalin, supaya pembuka pertama tidak menunggu */
+function hangatkan(batas) {
+  const A = revisi_(true), D = revisi_(false); [['snap', A.getDashboardData, () => baca_('snap')], ['snapdept', D.getDashboardData, () => baca_('snapdept')], ['getLostSaleData', A.getLostSaleData, ISI.getLostSaleData], ['getTotalStockData', A.getTotalStockData, ISI.getTotalStockData], ['getStockPerformance', A.getStockPerformance, () => performa_(false, '30d')], ['getProductIndex', A.getProductIndex, ISI.getProductIndex]].forEach(x => { if (Date.now() < batas) try { padat_(x[0], x[1], x[2]); } catch (e) { console.log(x[0] + ': ' + e); } });
+}
 const IZIN = { scm: ['getDashboardData', 'getDashboardVersion', 'getTodayData', 'getLostSaleData', 'getTotalStockData', 'getStockPerformance', 'getRangeData'], commercial: ['getDashboardData', 'getDashboardVersion', 'getTodayData', 'getLostSaleData', 'getProductIndex', 'getRangeData', 'getTotalStockData'] };
 function handle(q, u) {
-  const f = String(q.f || ''), x = q.x || [], semua = boleh_(u, 'direksi'), p = p_(); if (!semua && !Object.keys(IZIN).some(d => boleh_(u, d) && IZIN[d].indexOf(f) >= 0)) fail_('Akun Anda tidak punya akses ke data ini.');
-  const teks = t => ({ _teks: t }), rev = k => k.map(i => p.getProperty('rev.' + i) || '0').join('.'), pakai = (r, isi) => String(q.rev || '') === r ? { rev: r, sama: 1 } : teks('{"rev":' + JSON.stringify(r) + ',"isi":' + isi() + '}');
-  if (f === 'getDashboardData') return pakai((semua ? 'A' : 'D') + rev(['snap']) + '.' + (p.getProperty('waktu.snap') || ''), () => { const t = baca_(semua ? 'snap' : 'snapdept'); if (!t) fail_('Data dashboard belum disalin. Admin perlu menjalankan menu Tigalapan Group, Salin data sekarang, di spreadsheet.'); const v = versi_().today; return v ? t.replace(/\}\s*$/, ',"today":' + JSON.stringify(v) + '}') : t; });
-  if (f === 'getProductIndex') return pakai(rev(['prod']), () => baca_('prod') || 'null');
-  if (f === 'getLostSaleData') return pakai(rev(['lost', 'mstock']), () => '{"lost":' + (baca_('lost') || 'null') + ',"stock":' + (baca_('mstock') || 'null') + ',"err":""}');
-  if (f === 'getTotalStockData') return pakai(rev(['soq', 'dad', 'lonj', 'tsheet', 'ppic', 'mstock']), () => '{' + ['soq', 'dad', 'lonj', 'tsheet', 'ppic', 'mstock'].map(k => '"' + k + '":' + (baca_(k) || 'null')).join(',') + ',"err":""}');
-  if (f === 'getStockPerformance') { if ((x[1] || '30d') === '30d') return pakai('p' + rev(['perf']), () => performa_(false, '30d')); return teks('{"rev":"","isi":' + performa_(x[0] === true, x[1], x[2], x[3]) + '}'); }
+  const f = String(q.f || ''), x = q.x || [], semua = boleh_(u, 'direksi'), p = p_(); if (!semua && !(f === 'versi' && Object.keys(IZIN).some(d => boleh_(u, d))) && !Object.keys(IZIN).some(d => boleh_(u, d) && IZIN[d].indexOf(f) >= 0)) fail_('Akun Anda tidak punya akses ke data ini.');
+  const teks = t => ({ _teks: t }), pakai = (r, nama, isi, sisip) => { const x = sisip ? sisip() : null; if (String(q.rev || '') === r) return { rev: r, sama: 1, today: x }; const g = padat_(nama, r, isi); return teks('{"rev":' + JSON.stringify(r) + (x ? ',"today":' + JSON.stringify(x) : '') + ',"gz":"' + g + '"}'); }, V = revisi_(semua);
+  if (f === 'versi') return V;
+  if (f === 'getDashboardData') return pakai(V[f], semua ? 'snap' : 'snapdept', () => { const t = baca_(semua ? 'snap' : 'snapdept'); if (!t) fail_('Data dashboard belum disalin. Admin perlu menjalankan menu Tigalapan Group, Salin data sekarang, di spreadsheet.'); return t; }, () => { const t = JSON.parse(p.getProperty('TODAY') || 'null'); return t && t.date === today_() ? t : null; });
+  if (ISI[f]) return pakai(V[f], f, () => ISI[f]());
+  if (f === 'getStockPerformance') { if ((x[1] || '30d') === '30d') return pakai(V[f], f, () => performa_(false, '30d')); return teks('{"rev":"","isi":' + performa_(x[0] === true, x[1], x[2], x[3]) + '}'); }
   if (f === 'getDashboardVersion') return { rev: '', isi: versi_() };
   if (f === 'getTodayData') return teks('{"rev":"","isi":' + todayData_(x[0]) + '}');
   if (f === 'getRangeData') return teks('{"rev":"","isi":' + rentang_(x[0], x[1]) + '}');
   fail_('Permintaan tidak dikenal.');
 }
-return { handle: handle, salin: salin, baca: baca_ };
+return { handle: handle, salin: salin, baca: baca_, hangatkan: hangatkan };
 })();

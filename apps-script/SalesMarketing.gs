@@ -498,7 +498,9 @@ function salin(paksa) {
 function tarik() { var s = tarikOtomatis(); if (!s.ok) throw new Error(s.msg); return s.msg; }
 /* bahan hitung KPI departemen, dibaca langsung dari database modul ini */
 function bahan() { var B = blobs_(BASE); if (!B.facts || !B.ref) return null; return { facts: JSON.parse(B.facts), ref: JSON.parse(B.ref), reg: B.register2026 ? JSON.parse(B.register2026) : null, days: read_(DAY), biaya: read_(COL.expenses), alokasi: read_(COL.alokasi), grafika: GRAFIKA }; }
+/* satu hari penjualan untuk layar Direksi, SCM, dan Commercial */
+function hari(d) { var x = read_(DAY).filter(function (r) { return r.d === d && Array.isArray(r.rows); })[0]; if (!x) return null; return { at: x.at, rows: x.rows, nota: x.nota || [], cat: x.cat || [], toko: JSON.parse(props_().getProperty('STORES') || '[]') }; }
 function target27() { try { var R = blobs_(BASE).ref; return R ? JSON.parse(R).t27 || null : null; } catch (e) { return null; } }
 
-return { handle: handle, siapkan: siapkan, salin: salin, tarik: tarik, target27: target27, bahan: bahan };
+return { handle: handle, siapkan: siapkan, salin: salin, tarik: tarik, target27: target27, bahan: bahan, hari: hari };
 })({ users: function () { return users_(); }, boleh: function (u, d) { return boleh_(u, d); }, props: function () { return props_(); } });
