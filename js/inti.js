@@ -12,7 +12,7 @@ const tgl=s=>/^\d{4}-\d\d-\d\d/.test(s||'')?+s.slice(8,10)+' '+BLN[+s.slice(5,7)
 const jamT=t=>{if(!t)return'';const s=typeof t==='number'?new Date(t+288e5).toISOString():t;return tgl(s)+' '+s.slice(11,16)};
 const beda=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/864e5);
 
-const DEPT={direksi:'Direksi',sm:'Sales & Marketing',commercial:'Commercial',scm:'Supply Chain',produksi:'Produksi',fat:'Finance & Accounting',hrga:'HRGA'};
+const DEPT={direksi:'Direksi',sm:'Sales & Marketing',commercial:'Commercial',mamu:'MAMU',scm:'Supply Chain',produksi:'Produksi',fat:'Finance & Accounting',hrga:'HCGA',ms:'Management Support'};
 const LEVEL={admin:'Admin sistem',direksi:'Direksi',manager:'Kepala departemen',staff:'Staff',viewer:'Hanya melihat'};
 
 const TG=(()=>{

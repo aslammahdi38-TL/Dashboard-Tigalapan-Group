@@ -16,14 +16,14 @@ const LENCANA={sm:{action:()=>TG.lencana.sm?.action},prd:{action:()=>TG.lencana.
 function angkaMenu(dp,id){if(id==='mom'&&dp!=='produksi')return TG.D.mom.filter(m=>m.dept===dp&&telat(m)).length;if(id==='proposal')return TG.D.proposal.filter(x=>(dp==='direksi'||x.dept===dp)&&x.status===(dp==='direksi'?'Menunggu':'Revisi')).length;return LENCANA[{sm:'sm',produksi:'prd'}[dp]]?.[id]?.()||0}
 function gambarMenu(){const[a,b]=lokasi(),me=TG.me,sat=!TG.semua()&&me.dept.length===1;
  const it=(k,x)=>{const n=angkaMenu(k,x[0]);return`<a href="#${k}/${x[0]}" ${k===a&&x[0]===b?'aria-current="page"':''}>${ikon(x[2])}<span>${esc(x[1])}</span>${n?`<em>${n}</em>`:''}</a>`};
- let h=TG.semua()?`<div class="grup">${it('grup',['beranda','Beranda Group','beranda'])}</div>`:'';
+ let h=TG.semua()?`<div class="grup">${ATAS.map(x=>it('grup',x)).join('')}</div>`:'';
  for(const k of me.dept){const M=menuDept(k),buka=sat||TERBUKA===k,n=M.reduce((t,x)=>t+angkaMenu(k,x[0]),0);h+=sat?`<div class="grup"><p class="kep">${esc(DEPT[k])}</p>${M.map(x=>it(k,x)).join('')}</div>`:`<div class="grup"><button type="button" class="dp ${a===k?'ini':''}" data-dp="${k}" aria-expanded="${buka}"><i class="tk ${k}"></i><span>${esc(DEPT[k])}</span>${n&&!buka?`<em>${n}</em>`:''}<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>${buka?`<div class="anak">${M.map(x=>it(k,x)).join('')}</div>`:''}</div>`}
  if(TG.semua())h+=`<div class="grup sis"><p class="kep">Sistem</p>${SISTEM.filter(x=>x[0]!=='pengguna'||me.level==='admin').map(x=>it('grup',x)).join('')}</div>`;
  const n=$('#nav'),y=n.scrollTop;n.innerHTML=h;n.scrollTop=y;$('#aku').innerHTML=`<b>${esc(me.name)}</b><span>${esc(LEVEL[me.level])}${TG.semua()?'':', '+me.dept.map(k=>DEPT[k]).join(', ')}</span>`}
-function judul(){const[a,b]=lokasi(),x=(a==='grup'?[['beranda','Beranda Group'],...SISTEM]:menuDept(a)).find(m=>m[0]===b);$('#jd').textContent=x?(a==='grup'?x[1]:DEPT[a]+' · '+x[1]):'';document.title=(x?x[1]+' | ':'')+'Dashboard Tigalapan Group'}
+function judul(){const[a,b]=lokasi(),x=(a==='grup'?[...ATAS,...SISTEM]:menuDept(a)).find(m=>m[0]===b);$('#jd').textContent=x?(a==='grup'?x[1]:DEPT[a]+' · '+x[1]):'';document.title=(x?x[1]+' | ':'')+'Dashboard Tigalapan Group'}
 /* ---------- perpindahan halaman ---------- */
 let HAL='';
-function rute(){if(!TG.me)return;let[a,b]=lokasi();const boleh=a==='grup'?TG.semua()&&(b==='beranda'||SISTEM.some(x=>x[0]===b&&(b!=='pengguna'||TG.me.level==='admin'))):TG.me.dept.includes(a)&&menuDept(a).some(x=>x[0]===b);
+function rute(){if(!TG.me)return;let[a,b]=lokasi();const boleh=a==='grup'?TG.semua()&&(ATAS.some(x=>x[0]===b)||SISTEM.some(x=>x[0]===b&&(b!=='pengguna'||TG.me.level==='admin'))):TG.me.dept.includes(a)&&menuDept(a).some(x=>x[0]===b);
  if(!boleh){const ke=TG.me.dept.includes(a)?a+'/'+menuDept(a)[0][0]:awal();if(location.hash!=='#'+ke){history.replaceState(null,'','#'+ke)}[a,b]=ke.split('/')}
  if(a!=='grup')TERBUKA=a;sisi(false);gambarMenu();judul();const x=a==='grup'?null:menuDept(a).find(m=>m[0]===b),hm=$('#hal');
  if(x&&x[3]){hm.hidden=true;HAL='';FR.tampil(x[3],x[4]);return}
