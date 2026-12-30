@@ -5,15 +5,15 @@
  * Dashboard lama (Direksi, Produksi, Sales & Marketing) hanya DIBACA. Tidak ada satu pun fungsi di sini yang menulis ke sana.
  */
 var TZ = 'Asia/Makassar', APP = 'Dashboard Tigalapan Group';
-var DEPT = { direksi: 'Direksi', produksi: 'Produksi', scm: 'Supply Chain', sm: 'Sales & Marketing', commercial: 'Commercial', hrga: 'HRGA', fat: 'Finance & Accounting' };
+var DEPT = { direksi: 'Direksi', produksi: 'Produksi', scm: 'Supply Chain', sm: 'Sales & Marketing', commercial: 'Commercial', mamu: 'MAMU', hrga: 'HCGA', fat: 'Finance & Accounting', ms: 'Management Support' };
 var LEVEL = ['admin', 'direksi', 'manager', 'staff', 'viewer'];
 var PERAN_SM = ['sales', 'marketing', 'crm'];
 
 /* ---------- struktur sheet: [field, judul kolom, tipe]  s=teks n=angka b=ya/tidak j=JSON ---------- */
 var AK = [['by', 'Diisi Oleh', 's'], ['at', 'Waktu Simpan', 'n']];
 var COL = {
-  kpi: { sheet: 'KPI Departemen', cols: [['id', 'ID', 's'], ['dept', 'Departemen', 's'], ['th', 'Tahun', 'n'], ['urut', 'Urutan', 'n'], ['name', 'Nama KPI', 's'], ['unit', 'Satuan', 's'], ['dir', 'Arah', 's'], ['target', 'Target', 'n'], ['weight', 'Bobot Persen', 'n'], ['desc', 'Rumus atau Sumber', 's']].concat(AK) },
-  kpiv: { sheet: 'Nilai KPI', cols: [['id', 'ID', 's'], ['kpi', 'ID KPI', 's'], ['dept', 'Departemen', 's'], ['m', 'Bulan', 's'], ['val', 'Nilai Aktual', 'n'], ['note', 'Catatan', 's']].concat(AK) },
+  kpi: { sheet: 'KPI Departemen', cols: [['id', 'ID', 's'], ['dept', 'Departemen', 's'], ['th', 'Tahun', 'n'], ['urut', 'Urutan', 'n'], ['name', 'Nama KPI', 's'], ['unit', 'Satuan', 's'], ['dir', 'Arah', 's'], ['target', 'Target', 'n'], ['weight', 'Bobot Persen', 'n'], ['desc', 'Rumus atau Sumber', 's']].concat(AK, [['persp', 'Perspektif', 's', 1], ['agg', 'Cara Akumulasi', 's', 1], ['pola', 'Target Kumulatif per Bulan (JSON)', 'j', 1], ['oto', 'Sumber Otomatis', 's', 1], ['butuh', 'Data yang Dibutuhkan', 's', 1], ['owner', 'Pemilik Data', 's', 1]]) },
+  kpiv: { sheet: 'Nilai KPI', cols: [['id', 'ID', 's'], ['kpi', 'ID KPI', 's'], ['dept', 'Departemen', 's'], ['m', 'Bulan', 's'], ['val', 'Nilai Aktual', 'n'], ['note', 'Catatan', 's']].concat(AK, [['num', 'Pembilang', 'n', 1], ['den', 'Penyebut', 'n', 1]]) },
   mom: { sheet: 'MoM dan Action Plan', cols: [['id', 'ID', 's'], ['no', 'No', 'n'], ['dept', 'Departemen', 's'], ['date', 'Tanggal Meeting', 's'], ['meet', 'Jenis Meeting', 's'], ['topik', 'KPI atau Topik', 's'], ['issue', 'Issue atau Pembahasan', 's'], ['root', 'Akar Masalah', 's'], ['arah', 'Arahan atau Keputusan', 's'], ['action', 'Action Plan', 's'], ['pic', 'PIC', 's'], ['due', 'Tenggat', 's'], ['status', 'Status', 's'], ['done', 'Tanggal Selesai', 's'], ['note', 'Update Terakhir', 's']].concat(AK) },
   proposal: { sheet: 'Proposal', cols: [['id', 'id', 's'], ['tgl', 'tanggal_masuk', 's'], ['departemen', 'departemen', 's'], ['judul', 'judul', 's'], ['ket', 'keterangan', 's'], ['pengaju', 'pengaju', 's'], ['nilai', 'nilai_rp', 'n'], ['link', 'link_dokumen', 's'], ['prio', 'prioritas', 's'], ['status', 'status', 's'], ['tglk', 'tanggal_keputusan', 's'], ['catatan', 'catatan_direktur', 's'], ['putus', 'diputuskan_oleh', 's'], ['by', 'diinput_oleh', 's'], ['file', 'file_id', 's'], ['fnama', 'file_nama', 's'], ['ttd', 'file_ttd_id', 's']] }
 };
@@ -57,6 +57,8 @@ function sheet_(def) {
 /* posisi kolom dibaca dari judulnya, jadi urutan kolom boleh diubah di spreadsheet */
 function head_(sh, def) {
   var w = Math.max(1, sh.getLastColumn()), h = sh.getRange(1, 1, 1, w).getValues()[0].map(function (x) { return String(x).trim().toLowerCase(); });
+  /* kolom tambahan (penanda ke-4 = 1) dibuat sendiri di ujung kanan bila sheet-nya dibuat oleh versi sebelumnya */
+  def.cols.forEach(function (c) { if (!c[3] || h.indexOf(c[1].toLowerCase()) >= 0) return; w = h.length + 1; if (sh.getMaxColumns() < w) sh.insertColumnsAfter(sh.getMaxColumns(), 1); sh.getRange(1, w, sh.getMaxRows(), 1).setNumberFormat(c[2] === 'n' ? 'General' : '@'); sh.getRange(1, w, 1, 1).setNumberFormat('@').setValues([[c[1]]]).setFontWeight('bold').setBackground('#393939').setFontColor('#ffffff'); h.push(c[1].toLowerCase()); });
   var pos = def.cols.map(function (c) { return h.indexOf(c[1].toLowerCase()); });
   if (pos.indexOf(-1) >= 0) fail_('Judul kolom "' + def.cols[pos.indexOf(-1)][1] + '" tidak ada di sheet ' + def.sheet + '. Kembalikan judul kolomnya.');
   return { w: w, pos: pos };
@@ -147,7 +149,8 @@ function sinkron_(paksa, batas) {
     [['sm', 'Sales & Marketing', function () { return p.getProperty('sumber.sm') === 'langsung' ? SM.tarik() : SM.salin(paksa); }],
      ['dir', 'Direksi, SCM, Commercial', function () { return DIR.salin(paksa, t0 + batas); }],
      ['prd', 'Produksi', function () { return p.getProperty('sumber.prd') === 'langsung' ? PRD.tarik() : PRD.salin(paksa); }],
-     ['prop', 'Proposal', function () { return salinProposal_(); }]].forEach(function (x) {
+     ['prop', 'Proposal', function () { return salinProposal_(); }],
+     ['kpi', 'KPI departemen', function () { return KPI.hitung(paksa); }]].forEach(function (x) {
       var s = { ok: true, bagian: x[1], msg: '', at: now_() };
       if (Date.now() - t0 > batas) { s.ok = false; s.msg = 'waktu habis, dilanjutkan pada jadwal berikutnya'; }
       else try { s.msg = x[2]() || 'tidak ada perubahan'; } catch (e) { s.ok = false; s.msg = String(e.message || e).slice(0, 300); console.error(e && e.stack || e); }
@@ -218,6 +221,8 @@ function auth_(t) {
   var c = cred_(d.u); if (d.e < Date.now() || !c || c.v !== d.v) fail_('SESI'); var u = user_(d.u); if (!u || !u.active || LEVEL.indexOf(u.level) < 0) fail_('SESI'); return u;
 }
 function depts_(u) { return u.level === 'admin' || u.level === 'direksi' ? Object.keys(DEPT) : String(u.dept || '').split(',').map(function (x) { return x.trim(); }).filter(function (x) { return DEPT[x] && x !== 'direksi'; }); }
+/* KPI Sales & Marketing memuat revenue tiga brand, jadi tidak dikirim ke staff tim Sales, Marketing, dan CRM */
+function bolehKpi_(u, d) { return boleh_(u, d) && !(d === 'sm' && u.level === 'staff'); }
 function boleh_(u, d) { return depts_(u).indexOf(d) >= 0; }
 function pub_(u) { return { id: u.id, name: u.name, level: u.level, dept: depts_(u), peran: u.peran, pic: u.pic }; }
 function login_(q) {
@@ -248,23 +253,24 @@ function tulis_(u, coll, dept, old) {
   if (u.level === 'admin') return; if (!DEPT[dept]) fail_('Departemen tidak dikenal.');
   if (coll === 'kpi') { if (u.level !== 'direksi') fail_('Definisi, target, dan bobot KPI hanya bisa diubah Direksi atau Admin.'); return; }
   if (coll === 'mom' && u.level === 'direksi') return;
-  if (['manager', 'staff'].indexOf(u.level) >= 0 && boleh_(u, dept) && (!old || boleh_(u, old.dept))) return; fail_('Akun Anda tidak mengizinkan perubahan ini.');
+  if (['manager', 'staff'].indexOf(u.level) >= 0 && (coll === 'kpiv' ? bolehKpi_ : boleh_)(u, dept) && (!old || boleh_(u, old.dept))) return; fail_('Akun Anda tidak mengizinkan perubahan ini.');
 }
 function dataGrup_(q, u) {
   var known = q.revs || {}, P = props_().getProperties(), R = {}, out = {}, D = depts_(u), semua = u.level === 'admin' || u.level === 'direksi';
   Object.keys(COL).forEach(function (c) { R[c] = P['rev_' + c] || '1'; if (String(known[c]) === R[c]) return; var L = read_(COL[c]).map(strip_);
-    out[c] = c === 'proposal' ? L.filter(function (x) { return x.judul && (semua || D.indexOf(deptTeks_(x.departemen)) >= 0); }).map(function (x) { x.dept = deptTeks_(x.departemen); x.lama = !/^PG/.test(x.id); if (!x.status) x.status = 'Menunggu'; return x; }) : L.filter(function (x) { return D.indexOf(x.dept) >= 0; }); });
+    out[c] = c === 'proposal' ? L.filter(function (x) { return x.judul && (semua || D.indexOf(deptTeks_(x.departemen)) >= 0); }).map(function (x) { x.dept = deptTeks_(x.departemen); x.lama = !/^PG/.test(x.id); if (!x.status) x.status = 'Menunggu'; return x; }) : L.filter(function (x) { return c === 'mom' ? D.indexOf(x.dept) >= 0 : bolehKpi_(u, x.dept); }); });
   var S = JSON.parse(P.SINKRON || '{}'); return { revs: R, data: out, me: pub_(u), sinkron: S, token: !!P.MOKA_ACCESS_TOKEN };
 }
-function deptTeks_(t) { t = String(t || '').toUpperCase(); return /MARKETING/.test(t) ? 'sm' : /COMMERCIAL|OPERA/.test(t) ? 'commercial' : /SCM|SUPPLY/.test(t) ? 'scm' : /PRODUKSI/.test(t) ? 'produksi' : /HR/.test(t) ? 'hrga' : /FAT|FINANCE/.test(t) ? 'fat' : 'direksi'; }
+function deptTeks_(t) { t = String(t || '').toUpperCase(); return /MARKETING/.test(t) ? 'sm' : /MAMU/.test(t) ? 'mamu' : /MANAGEMENT SUPPORT/.test(t) ? 'ms' : /COMMERCIAL|OPERA/.test(t) ? 'commercial' : /SCM|SUPPLY/.test(t) ? 'scm' : /PRODUKSI/.test(t) ? 'produksi' : /HR|HC/.test(t) ? 'hrga' : /FAT|FINANCE/.test(t) ? 'fat' : 'direksi'; }
 var TGL = /^\d{4}-\d\d-\d\d$/;
 function put_(q, u) {
   var coll = String(q.coll), def = COL[coll], set = q.data || {}, id = String(q.id || ''); if (!def || coll === 'proposal') fail_('Jenis data tidak dikenal.');
   var L = read_(def), old = id ? L.filter(function (o) { return o.id === id; })[0] || null : null; if (id && !old && coll !== 'kpiv') fail_('Data ini sudah dihapus pengguna lain.');
-  var o = {}; def.cols.forEach(function (c) { var k = c[0], v = has_(set, k) ? set[k] : old ? old[k] : ''; if (c[2] === 'n') { if (v !== '' && v !== null && !isFinite(Number(v))) fail_(c[1] + ' harus angka.'); v = v === '' || v === null ? '' : Number(v); } else v = String(v === null || v === undefined ? '' : v).trim().slice(0, 4000); o[k] = v; });
-  if (coll === 'kpiv') { var K = read_(COL.kpi).filter(function (x) { return x.id === o.kpi; })[0]; if (!K) fail_('KPI tidak ditemukan.'); if (!/^\d{4}-\d\d$/.test(o.m)) fail_('Bulan tidak valid.'); o.dept = K.dept; o.id = o.kpi + '_' + o.m; old = L.filter(function (x) { return x.id === o.id; })[0] || null; }
+  var o = {}; def.cols.forEach(function (c) { var k = c[0], v = has_(set, k) ? set[k] : old ? old[k] : ''; if (c[2] === 'n') { if (v !== '' && v !== null && !isFinite(Number(v))) fail_(c[1] + ' harus angka.'); v = v === '' || v === null ? '' : Number(v); } else if (c[2] !== 'j') v = String(v === null || v === undefined ? '' : v).trim().slice(0, 4000); o[k] = v; });
+  if (coll === 'kpiv') { var K = read_(COL.kpi).filter(function (x) { return x.id === o.kpi; })[0]; if (!K) fail_('KPI tidak ditemukan.'); if (!/^\d{4}-\d\d$/.test(o.m)) fail_('Bulan tidak valid.'); o.dept = K.dept; o.id = o.kpi + '_' + o.m; o.num = o.den = ''; old = L.filter(function (x) { return x.id === o.id; })[0] || null; }
   tulis_(u, coll, o.dept, old);
-  if (coll === 'kpi') { if (!o.name) fail_('Nama KPI kosong.'); if (['naik', 'turun'].indexOf(o.dir) < 0) fail_('Arah KPI tidak valid.'); if (!(o.th >= 2026 && o.th <= 2040)) fail_('Tahun tidak valid.'); if (o.target === '' || o.weight === '' || o.weight < 0 || o.weight > 100) fail_('Target dan bobot wajib diisi, bobot 0 sampai 100.');
+  if (coll === 'kpi') { if (!o.name) fail_('Nama KPI kosong.'); if (['jumlah', 'rasio', 'rata', 'akhir'].indexOf(o.agg) < 0) o.agg = 'rata'; if (o.pola === '') o.pola = null; if (o.pola !== null && !(Array.isArray(o.pola) && o.pola.length === 12 && o.pola.every(function (x) { return x === null || (typeof x === 'number' && isFinite(x)); }))) fail_('Target kumulatif per bulan tidak valid.');
+    /* target setahun berubah: pembagian per bulan ikut diskalakan */ if (old && old.pola && Number(old.target) > 0 && o.target !== old.target && JSON.stringify(o.pola) === JSON.stringify(old.pola)) o.pola = old.pola.map(function (x) { return x === null ? null : Math.round(x * o.target / old.target * 100) / 100; }); if (['naik', 'turun'].indexOf(o.dir) < 0) fail_('Arah KPI tidak valid.'); if (!(o.th >= 2026 && o.th <= 2040)) fail_('Tahun tidak valid.'); if (o.target === '' || o.weight === '' || o.weight < 0 || o.weight > 100) fail_('Target dan bobot wajib diisi, bobot 0 sampai 100.');
     var tot = L.filter(function (x) { return x.dept === o.dept && x.th === o.th && x.id !== id; }).reduce(function (a, x) { return a + (Number(x.weight) || 0); }, 0) + o.weight; if (tot > 100.001) fail_('Total bobot KPI ' + DEPT[o.dept] + ' ' + o.th + ' menjadi ' + Math.round(tot * 100) / 100 + '%. Maksimal 100%.'); }
   if (coll === 'mom') { if (!TGL.test(o.date)) fail_('Tanggal meeting tidak valid.'); if (o.due && !TGL.test(o.due)) fail_('Tenggat tidak valid.'); if (!o.issue) fail_('Issue atau pembahasan kosong.'); if (['Belum mulai', 'Berjalan', 'Selesai', 'Batal'].indexOf(o.status) < 0) fail_('Status tidak valid.'); o.done = o.status === 'Selesai' ? (TGL.test(o.done) ? o.done : today_()) : ''; if (!old) o.no = L.filter(function (x) { return x.dept === o.dept; }).reduce(function (a, x) { return Math.max(a, Number(x.no) || 0); }, 0) + 1; else o.no = old.no; }
   if (!o.id) o.id = newId_(); o.by = u.id; o.at = Date.now();
@@ -275,7 +281,7 @@ function beda_(def, a, b) { return def.cols.map(function (c) { var k = c[0]; ret
 function del_(q, u) {
   var def = COL[q.coll]; if (!def || q.coll === 'proposal' || q.coll === 'kpiv') fail_('Jenis data tidak dikenal.'); var o = read_(def).filter(function (x) { return x.id === q.id; })[0]; if (!o) return { ok: 1 };
   tulis_(u, q.coll, o.dept, o); if (q.coll === 'mom' && ['admin', 'direksi', 'manager'].indexOf(u.level) < 0) fail_('Hanya Manager, Direksi, atau Admin yang bisa menghapus.');
-  if (q.coll === 'kpi' && read_(COL.kpiv).some(function (x) { return x.kpi === o.id && x.val !== ''; })) fail_('KPI ini sudah punya nilai bulanan, jadi tidak bisa dihapus. Ubah bobotnya menjadi 0 bila tidak dipakai lagi.');
+  if (q.coll === 'kpi' && read_(COL.kpiv).some(function (x) { return x.kpi === o.id && x.val !== '' && x.by !== 'Otomatis'; })) fail_('KPI ini sudah punya nilai bulanan, jadi tidak bisa dihapus. Ubah bobotnya menjadi 0 bila tidak dipakai lagi.');
   removeRow_(def, o._r); bump_(q.coll); audit_(u, 'Hapus', q.coll, DEPT[o.dept] + ': ' + (o.name || o.issue)); return { ok: 1 };
 }
 /* ---- proposal: departemen mengajukan, Direksi memutuskan ---- */

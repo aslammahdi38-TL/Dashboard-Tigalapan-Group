@@ -383,5 +383,5 @@ function handle(q, u) {
   if (f === 'getRangeData') return teks('{"rev":"","isi":' + rentang_(x[0], x[1]) + '}');
   fail_('Permintaan tidak dikenal.');
 }
-return { handle: handle, salin: salin };
+return { handle: handle, salin: salin, baca: baca_ };
 })();

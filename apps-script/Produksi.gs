@@ -282,7 +282,13 @@ function salin(paksa) {
   s(TARGETS, 'gabung', ['kpi', 'month'], 'cfg'); s(CONF, 'gabung', ['id'], 'cfg');
   p.setProperty('ERP_STATUS', JSON.stringify(st)); G_.props().setProperty('waktu.ss_produksi', t); return n ? n + ' sheet diperbarui' : '';
 }
+/* bahan hitung KPI departemen: susunan datanya sama dengan yang dipakai layar Produksi */
+function bahan() {
+  var c = cfg_(), l = function (k) { return (c[k] && c[k].list) || []; }, st = JSON.parse(props_().getProperty('ERP_STATUS') || '{}'), raw = { lines: l('lines'), products: l('products'), process: l('process'), kpi: l('kpi'), settings: c.settings || {}, targets: c.targets || {}, pics: read_(ENT.pic_master).map(strip_) };
+  ['po', 'daily', 'cap', 'qc', 'def', 'cost', 'vend'].forEach(function (t) { var m = {}, b = t === 'po' ? 'due' : 'd', key = t === 'vend' ? ['d', 'po'] : TBL[t].key; read_(TBL[t]).forEach(function (r) { if (!/^\d{4}-\d\d-\d\d$/.test(r[b] || '') || key.some(function (k) { return r[k] === null || r[k] === undefined || r[k] === ''; })) return; m[key.map(function (k) { return r[k]; }).join('|')] = strip_(r); }); raw[t] = Object.keys(m).map(function (k) { return m[k]; }); });
+  raw.erp = read_(TBL.erp).map(strip_); raw.isi = read_(TBL.isi).map(strip_); raw.isiMulai = st.isi_mulai || null; raw.erpDate = st.dibuat ? Utilities.formatDate(new Date(st.dibuat), TZ, 'yyyy-MM-dd') : (st.sukses || '').slice(0, 10) || null; return raw;
+}
 function tarik() { var j = Number(Utilities.formatDate(new Date(), TZ, 'H')), s = tarikErp(null, j === 0); if (!s.ok) throw new Error(s.msg); return s.msg; }
 
-return { handle: handle, siapkan: siapkan, salin: salin, tarik: tarik };
+return { handle: handle, siapkan: siapkan, salin: salin, tarik: tarik, bahan: bahan };
 })({ users: function () { return users_(); }, boleh: function (u, d) { return boleh_(u, d); }, props: function () { return props_(); } });
