@@ -200,7 +200,7 @@ const DemoSource = (function(){
 
 const AUTH = { tok: 'grup', user: TG.me.name };
 /* pengganti google.script.run: permintaan lewat halaman utama, yang memegang sesi login */
-const google = { script: { run: (() => { const buat = (ok, no) => new Proxy({}, { get: (_, k) => k === 'withSuccessHandler' ? f => buat(f, no) : k === 'withFailureHandler' ? f => buat(ok, f) : (tok, ...a) => { if (k === 'getProposals') { if (ok) ok('{"rows":[]}'); return; } TG.dir(k, a).then(v => { if (ok) ok(v == null ? '' : JSON.stringify(v)); }, e => { if (no) no(new Error(e.message)); }); } }); return buat(null, null); })() } };
+const google = { script: { run: (() => { const buat = (ok, no) => new Proxy({}, { get: (_, k) => k === 'withSuccessHandler' ? f => buat(f, no) : k === 'withFailureHandler' ? f => buat(ok, f) : (tok, ...a) => { if (k === 'getProposals') { if (ok) ok('{"rows":[]}'); return; } TG.dir(k, a).then(v => { if (ok) ok(v == null || v === 'null' ? '' : v); }, e => { if (no) no(new Error(e.message)); }); } }); return buat(null, null); })() } };
 function authSave(){}
  
 function RUN(){
@@ -436,7 +436,7 @@ function gapDays(){ const out = [], T = todayWita(); if (!ASOF) return out; for 
 function ensureToday(){
   if (CONFIG.mode !== 'moka' || !DB) return;
   const need = gapDays().filter(d => !GAP.days[d]);
-  if (need.length && !GAP.loading) {   
+  if (need.length && !GAP.loading && !(GAP.gagal && Date.now() - GAP.gagal < 5 * 60000)) {   
     const day = need[0]; GAP.loading = day;
     RUN().withSuccessHandler(txt => {
       GAP.loading = '';
@@ -445,18 +445,18 @@ function ensureToday(){
       DB.sales = DB.sales.filter(x => !(x.live === 2 && x.d === day)); DB.tx = DB.tx.filter(x => !(x.live === 2 && x.d === day));
       GAP.cat[day] = liveRows(d, 2); GAP.days[day] = d.time;
       liveCat(); syncEnd(); RANGE.key = ''; liveRender(); ensureToday();
-    }).withFailureHandler(() => { GAP.loading = ''; }).getTodayData(day);
+    }).withFailureHandler(() => { GAP.loading = ''; GAP.gagal = Date.now(); }).getTodayData(day);
   }
-  if (TODAYD.loading || (TODAYD.merged && Date.now() - TODAYD.at < 5 * 60000)) return;
+  if (TODAYD.loading || (TODAYD.merged && Date.now() - TODAYD.at < 5 * 60000) || (TODAYD.err && Date.now() - TODAYD.gagal < 5 * 60000)) return;
   TODAYD.loading = true; TODAYD.err = '';
   RUN().withSuccessHandler(txt => {
     TODAYD.loading = false;
-    let d; try { d = JSON.parse(txt); } catch (e) { TODAYD.err = 'Data hari ini tidak terbaca.'; render(); return; }
+    let d; try { d = JSON.parse(txt); } catch (e) { TODAYD.gagal = Date.now(); TODAYD.err = 'Data hari ini tidak terbaca.'; render(); return; }
     DB.sales = DB.sales.filter(x => x.live !== 1); DB.tx = DB.tx.filter(x => x.live !== 1);   
     TODAYD.rows = liveRows(d, 1);
     TODAYD.date = d.date; TODAYD.time = d.time; TODAYD.merged = true; TODAYD.at = Date.now();
     liveCat(); syncEnd(); RANGE.key = ''; liveRender();
-  }).withFailureHandler(e => { TODAYD.loading = false; TODAYD.err = 'Gagal memuat penjualan hari ini: ' + (e && e.message ? e.message : e); render(); }).getTodayData();
+  }).withFailureHandler(e => { TODAYD.loading = false; TODAYD.gagal = Date.now(); TODAYD.err = 'Gagal memuat penjualan hari ini: ' + (e && e.message ? e.message : e); render(); }).getTodayData();
 }
 
 
@@ -478,26 +478,26 @@ function liveCat(){
 function ensureRange(){
   if (CONFIG.mode === 'moka' && state.period === 'custom' && state.incToday && (!TODAYD.merged || Date.now() - TODAYD.at > 15 * 60000)) { if (!TODAYD.err) ensureToday(); if (!TODAYD.merged) return; }
   if (rangeReady() || CONFIG.mode !== 'moka') return;
-  const key = rangeKey(); if (RANGE.loading === key) return;
+  const key = rangeKey(); if (RANGE.loading === key || (RANGE.err && RANGE.errKey === key && Date.now() - RANGE.gagal < 5 * 60000)) return;
   RANGE.loading = key; RANGE.err = '';
   const r = customRange();
   RUN().withSuccessHandler(txt => {
     if (RANGE.loading !== key) return;
     RANGE.loading = false;
-    let d = null; try { d = JSON.parse(txt); } catch (e) { RANGE.err = 'Data rentang tidak terbaca.'; render(); return; }
+    let d = null; try { d = JSON.parse(txt); } catch (e) { RANGE.errKey = key; RANGE.gagal = Date.now(); RANGE.err = 'Data rentang tidak terbaca.'; render(); return; }
     RANGE.key = key; RANGE.data = d;
     DB.cat = DB.cat || {}; DB.cat.custom = d.cat.custom || []; DB.cat.customP = d.cat.customP || []; DB.cat.customLY = d.cat.customLY || [];
     DB.products = DB.products || {}; DB.products.custom = d.products || {};
     if (d.stype && d.stype.ready) { if (!DB.stype || !DB.stype.ready) DB.stype = { ready: true, win: {}, ok: {}, oldest: d.stype.oldest }; Object.assign(DB.stype.win, d.stype.win); Object.assign(DB.stype.ok, d.stype.ok); }
     PIDX_C = d.index || null; Object.keys(PRANK).forEach(k => { if (k.indexOf('custom') >= 0) delete PRANK[k]; });
     if (state.period === 'custom') render();
-  }).withFailureHandler(e => { if (RANGE.loading !== key) return; RANGE.loading = false; RANGE.err = 'Gagal memuat data rentang: ' + (e && e.message ? e.message : e); if (state.period === 'custom') render(); })
+  }).withFailureHandler(e => { if (RANGE.loading !== key) return; RANGE.loading = false; RANGE.errKey = key; RANGE.gagal = Date.now(); RANGE.err = 'Rincian produk dan kategori untuk rentang ini belum bisa dimuat: ' + (e && e.message ? e.message : e); if (state.period === 'custom') render(); })
     .getRangeData(r.from, r.to);
 }
 function rangeWait(){
   if (rangeReady()) return '';
   if (state.incToday && !TODAYD.merged) return '<div class="empty">' + (TODAYD.err ? esc(TODAYD.err) : 'Memuat penjualan hari ini dari Moka… (±10–20 detik)') + '</div>';
-  return '<div class="empty">' + (RANGE.err ? esc(RANGE.err) : 'Memuat data ' + esc(periodLabel('custom')) + ' dari Moka… (±10–30 detik)') + '</div>';
+  return '<div class="empty">' + (RANGE.err ? esc(RANGE.err) + ' <button type="button" class="link" data-rangeretry="1">Coba lagi</button>' : 'Memuat data ' + esc(periodLabel('custom')) + ' dari Moka… (±10–30 detik)') + '</div>';
 }
 
 function filt(o){
@@ -3310,7 +3310,7 @@ function render(){
   const scope = (state.brand === 'all' ? 'Semua brand' : 'Brand ' + state.brand) + ' · ' + (state.store === 'all' ? 'semua toko' : storeName(state.store));
   syncEnd();
   const isLive = CONFIG.mode === 'moka' && LIVE_PAGES.includes(pg.id), L = isLive ? liveDate() : '';
-  document.getElementById('page-sub').textContent = (L ? 'Real-time · ' + HARI[dow(L)] + ', ' + fmtDate(L) + ' s.d. ' + TODAYD.time + ' WITA · ' : isLive ? 'Real-time · memuat penjualan terbaru dari Moka… · ' : 'Data s.d. ' + fmtDateShort(ASOF) + ' · ') + scope;
+  document.getElementById('page-sub').textContent = (L ? 'Real-time · ' + HARI[dow(L)] + ', ' + fmtDate(L) + ' s.d. ' + TODAYD.time + ' WITA · ' : isLive && !TODAYD.gagal ? 'Real-time · memuat penjualan terbaru dari Moka… · ' : 'Data s.d. ' + fmtDateShort(ASOF) + ' · ') + scope;
   if (CONFIG.mode === 'moka') staleBar();
   if (CONFIG.mode === 'moka' && isLive) ensureToday();   
   document.querySelectorAll('#f-period button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === state.period)));
@@ -3373,6 +3373,7 @@ function wire(root){
   root.querySelectorAll('[data-tsreload]').forEach(b => b.addEventListener('click', () => { TSD.loaded = false; TSD.soq = null; loadTS(); render(); }));
   root.querySelectorAll('[data-catdrill]').forEach(b => { const go = () => { const c = b.dataset.catdrill; state.catDrill = c && state.catDrill !== c ? c : ''; render(); const el = document.querySelector('[data-catdrill=""]'); if (state.catDrill && el) el.closest('.card').scrollIntoView({ behavior: 'smooth', block: 'start' }); }; b.addEventListener('click', go); b.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go(); } }); });
   root.querySelectorAll('[data-track]').forEach(b => b.addEventListener('click', () => { state.tsPQ = b.dataset.track; state.tsPQFocus = true; location.hash = 'total-stock'; }));
+  root.querySelectorAll('[data-rangeretry]').forEach(b => b.addEventListener('click', () => { RANGE.err = ''; render(); }));
   root.querySelectorAll('[data-todayretry]').forEach(b => b.addEventListener('click', () => { TODAYD.err = ''; ensureToday(); render(); }));
   root.querySelectorAll('[data-lostreload]').forEach(b => b.addEventListener('click', () => { loadLost(true); b.textContent = 'Memuat…'; }));
   root.querySelectorAll('[data-memper]').forEach(b => b.addEventListener('click', () => { state.memPer = b.dataset.memper; render(); }));
@@ -3526,14 +3527,17 @@ function liveTick(){
     let ch = false;
     if (v.today && (!DB.today || v.today.time !== DB.today.time || v.today.date !== DB.today.date)) { DB.today = v.today; ch = true; }
     if (ch || TODAYD.merged) { TODAYD.at = 0; if (LIVE_PAGES.includes(current().id)) ensureToday(); }   
-    if (prev && v.perf !== prev.perf) { PSD.cache = {}; ch = true; }
-    if (prev && v.snap !== prev.snap) {   
-      MokaSource.load().then(D => { const keepToday = DB.today; DB = D; if (!DB.today) DB.today = keepToday; ASOF = DB.meta.asOf; RANGE.key = ''; TODAYD.merged = false; TODAYD.at = 0; GAP.days = {}; GAP.cat = {}; syncEnd(); staleBar(); buildFilters(); liveRender(); }).catch(() => { LIVE.ver = prev; });
-      return;
+    if (prev && (v.snap !== prev.snap || v.perf !== prev.perf || v.lost !== prev.lost)) {   
+      TG.segarBesar(); return;
     }
     if (ch) liveRender(); else topRight();
   }).withFailureHandler(() => { LIVE.busy = false; }).getDashboardVersion();
 }
+/* data yang versinya berubah sudah diunduh di latar; layar tinggal memakai yang baru */
+function snapBaru(){
+      MokaSource.load().then(D => { const keepToday = DB.today; DB = D; if (!DB.today) DB.today = keepToday; ASOF = DB.meta.asOf; RANGE.key = ''; TODAYD.merged = false; TODAYD.at = 0; GAP.days = {}; GAP.cat = {}; syncEnd(); staleBar(); buildFilters(); liveRender(); }).catch(() => {});
+}
+TG.baru(f => { if (!DB) return; if (f === 'getDashboardData') snapBaru(); else if (f === 'getLostSaleData') loadLost(); else if (f === 'getTotalStockData') loadTS(); else if (f === 'getProductIndex') PIDX = null; else if (f === 'getStockPerformance') { const o = state.psPer; PSD.cache = {}; state.psPer = '30d'; loadPS(); state.psPer = o; } });
 function timeWita(){ return new Date(Date.now() + 8 * 3600e3).toISOString().slice(11, 16); }
  
 function liveRender(){
