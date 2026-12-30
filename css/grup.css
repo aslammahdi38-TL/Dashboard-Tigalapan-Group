@@ -18,7 +18,7 @@ button,select,input,textarea{font:inherit;color:inherit}button{cursor:pointer}a{
 #nav a:hover,#nav .dp:hover{background:var(--navy2);color:#fff}#nav a[aria-current]{background:var(--brand);color:#262626;font-weight:700}#nav span{flex:1}
 #nav em{font-style:normal;font-size:13px;font-weight:700;background:#D0342C;color:#fff;border-radius:99px;padding:0 8px;line-height:21px}
 #nav .dp{font-weight:600;color:#fff;min-height:44px}#nav .dp svg{width:16px;transition:transform .15s}#nav .dp[aria-expanded=true] svg{transform:rotate(90deg)}#nav .dp.ini{background:var(--navy2)}
-.tk{width:10px;height:10px;border-radius:3px;flex:none;background:#B0ADA7}.tk.direksi{background:#F9A31E}.tk.sm{background:#E8798A}.tk.commercial{background:#6FA3E8}.tk.scm{background:#3DB79C}.tk.produksi{background:#E07B39}.tk.fat{background:#B58BE0}.tk.hrga{background:#A9C24A}
+.tk{width:10px;height:10px;border-radius:3px;flex:none;background:#B0ADA7}.tk.direksi{background:#F9A31E}.tk.sm{background:#E8798A}.tk.commercial{background:#6FA3E8}.tk.scm{background:#3DB79C}.tk.produksi{background:#E07B39}.tk.fat{background:#B58BE0}.tk.hrga{background:#A9C24A}.tk.mamu{background:#4FB3C9}.tk.ms{background:#C9A27A}
 .anak{display:grid;gap:1px;margin:2px 0 8px 15px;padding-left:9px;border-left:1px solid var(--navyl)}.anak a{font-size:14px!important;min-height:36px!important}
 .aku{padding:12px 18px 16px;border-top:1px solid var(--navyl);font-size:14px}.aku b{display:block;color:#fff}.aku span{color:#BDBAB4;font-size:13px}.akub{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px}.akub button{background:none;border:0;padding:4px 0;color:#EDEBE7;font-size:13px;text-decoration:underline;text-underline-offset:3px}
 #atas{display:none}#tirai{position:fixed;inset:0;background:rgb(20 19 17/.55);z-index:39}
@@ -58,3 +58,8 @@ body.tutup{display:block}body.tutup>#side,body.tutup>#atas,body.tutup>#isi,body.
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
 .kepala .seg{flex:none;width:fit-content}@media(max-width:700px){.tw table{min-width:640px}}
+
+/* KPI */
+.ps{display:inline-block;min-width:26px;text-align:center;border-radius:6px;padding:1px 6px;font-size:12px;font-weight:700;background:var(--nabg);color:var(--mut)}
+.gd td{background:var(--soft);padding-top:12px;padding-bottom:10px}.gd .tk,.tkl .tk{display:inline-block;margin-right:4px}.tkl{text-decoration:none;color:var(--ink)}.tkl:hover{border-color:var(--brand)}
+.bln .sel{padding:2px 4px;font-size:13.5px}.rin{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;font-size:14.5px}.rin dt{color:var(--mut)}
