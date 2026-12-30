@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>Direksi, Supply Chain, dan Commercial</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="direksi.css?v=6813c225">
+</head>
+<body>
+<div class="app">
+  <aside class="side" hidden><nav id="nav"></nav><img id="logo-img" alt=""><span id="side-source"></span></aside>
+  <div class="main">
+    <div class="demo-bar" role="status">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+      <span><b>DATA DEMO.</b> Semua angka adalah contoh, bukan data Moka. Struktur halaman, filter dan rumus KPI sudah siap disambung ke API.</span>
+    </div>
+    <header class="top">
+      <div>
+        <h1 id="page-title">Ringkasan</h1>
+        <div class="sub" id="page-sub"></div>
+      </div>
+      <div class="top-right" id="top-right"></div>
+      <div class="who" id="who" hidden></div>
+    </header>
+    <div class="filters" id="filters">
+      <label class="field" for="f-preset" id="f-preset-w">Rentang
+        <select id="f-preset">
+          <option value="">Pilih rentang…</option>
+          <option value="today">Hari ini</option>
+          <option value="yesterday">Kemarin</option>
+          <option value="thisweek">Minggu ini</option>
+          <option value="lastweek">Minggu lalu</option>
+          <option value="thismonth">Bulan ini</option>
+          <option value="lastmonth">Bulan lalu</option>
+          <option value="thisyear">Tahun ini</option>
+          <option value="lastyear">Tahun lalu</option>
+        </select>
+      </label>
+      <div class="seg" role="group" aria-label="Periode" id="f-period">
+        <button type="button" data-v="kemarin">Kemarin</button>
+        <button type="button" data-v="mtd">MTD</button>
+        <button type="button" data-v="ytd">YTD</button>
+        <button type="button" data-v="custom">Pilih tanggal</button>
+      </div>
+      <span class="range" id="f-range" hidden>
+        <label class="field" for="f-month">Bulan <input type="month" id="f-month"></label>
+        <label class="field" for="f-from">Dari <input type="date" id="f-from"></label>
+        <label class="field" for="f-to">s.d. <input type="date" id="f-to"></label>
+        <span class="range-n" id="f-range-n"></span>
+      </span>
+      <label class="field" for="f-brand">Brand
+        <select id="f-brand"></select>
+      </label>
+      <label class="field" for="f-store">Toko
+        <select id="f-store"></select>
+      </label>
+      <button type="button" class="btn-reset" id="f-reset">Hapus filter</button>
+    </div>
+    <main class="content" id="content" tabindex="-1"></main>
+  </div>
+</div>
+<script src="../../js/jembatan.js?v=2feb377e"></script>
+<script src="direksi.js?v=b39d8d7c"></script>
+</body>
+</html>
