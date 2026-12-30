@@ -8,12 +8,12 @@ const tick=()=>{for(const f of [...L])f()};
 const api=(a,body={},ms=90000)=>TG.api('sm',a,body,ms);
 /* ---- sesi & cache data awal di perangkat ---- */
 const idb=()=>new Promise((ok,no)=>{const q=indexedDB.open('tg-sm',1);q.onupgradeneeded=()=>q.result.createObjectStore('c');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
-const cache={async get(){try{const d=await idb();return await new Promise(r=>{const q=d.transaction('c').objectStore('c').get('b');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch{return null}},async set(v){try{const d=await idb();d.transaction('c','readwrite').objectStore('c').put(v,'b')}catch{}},async clear(){try{const d=await idb();d.transaction('c','readwrite').objectStore('c').clear()}catch{}}};
+const cache={async get(k='b'){try{const d=await idb();return await new Promise(r=>{const q=d.transaction('c').objectStore('c').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch{return null}},async set(v,k='b'){try{const d=await idb();await new Promise(r=>{const t=d.transaction('c','readwrite');t.objectStore('c').put(v,k);t.oncomplete=t.onerror=t.onabort=r})}catch{}},async clear(){try{const d=await idb();d.transaction('c','readwrite').objectStore('c').clear()}catch{}}};
 function logout(m){TG.keluar(m)}
 /* ---- data langsung ---- */
 let busy=null;const pull=()=>busy??=(async()=>{const r=await api('data',{revs,mat});revs=r.revs;me=r.me;P.moka=r.moka;P.token=r.token;P.siap=r.siap;P.crm=r.crm;const cr=revs.crmx;if(cr&&P._cr&&cr!==P._cr&&typeof CX!=='undefined'&&CX)setTimeout(()=>needCx(true),0);P._cr=cr;P.akq=r.akq;const ar=revs.akq;if(ar&&P._ar&&ar!==P._ar&&typeof AQ!=='undefined'&&AQ)setTimeout(()=>needAq(true),0);P._ar=ar;if(r.users)P.users=r.users;if(r.names)P.names=r.names;let ch=0;
  for(const k in r.data){ch=1;if(k==='config'){D.config=r.data.config?[{id:'kpi',...r.data.config}]:[]}else if(k==='moka_days'){const m=new Map((D.moka_days||[]).map(x=>[x.id,x]));for(const x of r.data.moka_days){x.id=String(x.d);mat=Math.max(mat,x.at);m.set(x.id,x)}D.moka_days=[...m.values()]}else D[k]=r.data[k]}
- off=0;if(ready&&(ch||P._s!==JSON.stringify(P.moka)))tick();P._s=JSON.stringify(P.moka);return r})().finally(()=>busy=null);
+ off=0;if(ready&&ch)simpanD();if(ready&&(ch||P._s!==JSON.stringify(P.moka)))tick();P._s=JSON.stringify(P.moka);return r})().finally(()=>busy=null);
 const refresh=async()=>{if(busy)await busy.catch(()=>{});return pull()};
 /* bentuk penyimpanan yang dipakai app.js */
 const snap=(c,id)=>{const x=(D[c]||[]).find(z=>z.id===id);return{id,exists:!!x,data:()=>{if(!x)return;const{id:_,...v}=structuredClone(x);return v}}};
@@ -35,10 +35,15 @@ const closeGate=()=>{$('#gate').hidden=true;$('#gate').innerHTML='';document.bod
 async function sendSeed(file,say){if(!file)return'Pilih file data awal dulu.';if(file.size>2e7)return'File terlalu besar.';let j;try{j=JSON.parse(await file.text())}catch{return'File ini bukan data awal yang benar.'}if(j.v!==1||!j.ref&&!j.facts)return'File ini bukan data awal dashboard Sales & Marketing.';const K=['facts','ref','customers2026','register2026'].filter(k=>j[k]);let i=0;for(const k of K){say(`Mengirim ${++i} dari ${K.length}…`);await api('seed',{key:k,isi:JSON.stringify(j[k])},180000)}return null}
 function seedG(){gate('Data belum disalin','Admin perlu membuka menu <b>Status Data</b>, lalu <b>Salin sekarang</b>.',[],'',null)}
 /* ---- buka dashboard ---- */
-async function open(){gate('Menyiapkan dashboard','Mengambil data dari server…',[],'',null);await refresh();if(!P.siap)return seedG();
- let c=await cache.get();if(!c||c.rev!==revs.base||c.u!==me.id){c={...(await api('base',{},180000)),u:me.id};if(!c.isi.facts||!c.isi.ref)return seedG();cache.set(c)}
+const simpanD=()=>{const{restricted,ref,...x}=D;cache.set({v:2,u:me.id,role:me.role,me,revs,mat,D:x,P:{moka:P.moka,token:P.token,siap:P.siap,crm:P.crm,akq:P.akq,users:P.users,names:P.names,_cr:P._cr,_ar:P._ar}},'d')};
+async function ambilBase(){const c={...(await api('base',{},180000)),u:me.id,role:me.role};if(!c.isi.facts||!c.isi.ref)return null;await cache.set(c);return c}
+async function open(){gate('Menyiapkan dashboard','Mengambil data dari server…',[],'',null);const role=TG.peran('sm');let c=await cache.get(),d=await cache.get('d');const cepat=!!(c&&d&&d.v===2&&d.u===TG.me.id&&c.u===TG.me.id&&d.role===role&&c.role===role&&c.rev===d.revs.base&&d.P.siap);
+ if(cepat){Object.assign(D,d.D);Object.assign(P,d.P);revs=d.revs;mat=d.mat;me=d.me}else{await refresh();if(!P.siap)return seedG();if(!c||c.rev!==revs.base||c.u!==me.id||c.role!==me.role){c=await ambilBase();if(!c)return seedG()}simpanD()}
  P.base=c.isi;if(c.isi.customers2026)D.restricted=[{id:'customers2026',...JSON.parse(c.isi.customers2026)}];if(c.isi.register2026)D.ref=[{id:'register2026',...JSON.parse(c.isi.register2026)}];
  closeGate();ready=true;const adm=me.role==='admin';$('#role').closest('.role').innerHTML=`${adm?'<label for="role">Lihat sebagai</label><select id="role"></select>':'<select id="role" hidden></select>'}<div class="who"><b>${esc(me.name)}</b><span>${esc(ROLES[me.role].n)}</span></div>`;await go_({S:{role:me.role}});
+ /* data penjualan awal berganti versi: unduh, lalu buka ulang modul ini saja */
+ const lama=c.rev,cek=async()=>{if(revs.base!==lama&&!cek.jalan){cek.jalan=1;if(await ambilBase()){simpanD();location.reload()}}};L.add(cek);
+ if(cepat)pull().catch(()=>{});
  timer=setInterval(()=>{if(!document.hidden&&(TG.aktif('sm')||TG.semua()))pull().catch(e=>{if(e.net&&++off===2)toast('Server belum bisa dihubungi. Angka di layar adalah data terakhir.',1)})},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&tok)pull().catch(()=>{})})}
 async function boot(start){go_=start;document.addEventListener('click',e=>{if(e.target.closest('[data-reload]'))location.reload()});try{await open()}catch(e){gate('Belum bisa dibuka',esc(e.message),[],'',null,'<button type="button" class="btn p" data-reload>Coba lagi</button>')}}
 /* ringkasan untuk Beranda Group: selalu bulan berjalan, tiga brand, semua toko */
